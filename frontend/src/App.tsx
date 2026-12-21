@@ -7,40 +7,68 @@ import ChatMessage, {
 } from "./components/chat/ChatMessage";
 import ChatInput from "./components/chat/ChatInput";
 
+import { sendMessage } from "./services/chat";
+
 import "./App.css";
 
 function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasStarted, setHasStarted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSend(content: string) {
+  async function handleSend(content: string) {
     const userMessage: Message = {
       id: Date.now(),
       role: "user",
       content,
     };
 
+    const previousMessages = messages;
+
     setMessages((previous) => [...previous, userMessage]);
     setHasStarted(true);
+    setIsLoading(true);
 
-    // Temporary local development response.
-    // We will replace this with the Python backend.
-    const assistantMessage: Message = {
-      id: Date.now() + 1,
-      role: "assistant",
-      content:
-        "I received your message! My conversational intelligence is currently being developed. Soon, I'll be connected to my own backend brain.",
-    };
+    try {
+      const response = await sendMessage(
+        content,
+        previousMessages
+      );
 
-    setTimeout(() => {
+      const assistantMessage: Message = {
+        id: Date.now() + 1,
+        role: "assistant",
+        content: response,
+      };
+
       setMessages((previous) => [
         ...previous,
         assistantMessage,
       ]);
-    }, 500);
+
+    } catch (error) {
+      console.error("GAMI communication error:", error);
+
+      const errorMessage: Message = {
+        id: Date.now() + 1,
+        role: "assistant",
+        content:
+          "I'm having trouble connecting to my backend. Please check that my Python server is running.",
+      };
+
+      setMessages((previous) => [
+        ...previous,
+        errorMessage,
+      ]);
+
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function handleNewChat() {
+    if (isLoading) return;
+
     setMessages([]);
     setHasStarted(false);
   }
@@ -58,7 +86,7 @@ function App() {
 
           <div className="status">
             <span className="status-dot" />
-            Development mode
+            Backend connected
           </div>
         </header>
 
@@ -79,7 +107,7 @@ function App() {
 
               <div className="welcome-note">
                 <span>✦</span>
-                First interface prototype
+                Connected to GAMI's Python backend
               </div>
             </div>
           ) : (
@@ -90,15 +118,25 @@ function App() {
                   message={message}
                 />
               ))}
+
+              {isLoading && (
+                <div className="loading-message">
+                  GAMI is processing your message...
+                </div>
+              )}
             </div>
           )}
         </section>
 
         <footer className="chat-footer">
-          <ChatInput onSend={handleSend} />
+          <ChatInput
+            onSend={handleSend}
+            disabled={isLoading}
+          />
 
           <p className="footer-note">
-            GAMI is under active development. Responses are simulated.
+            GAMI is under active development. Intelligence
+            is currently powered by a development provider.
           </p>
         </footer>
       </main>
