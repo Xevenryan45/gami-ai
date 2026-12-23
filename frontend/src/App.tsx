@@ -7,26 +7,42 @@ import ChatMessage, {
 } from "./components/chat/ChatMessage";
 import ChatInput from "./components/chat/ChatInput";
 
+import useConversations from "./hooks/useConversations";
 import { sendMessage } from "./services/chat";
 
 import "./App.css";
 
 function App() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [hasStarted, setHasStarted] = useState(false);
+  const {
+    conversations,
+    activeConversation,
+    activeConversationId,
+    createConversation,
+    switchConversation,
+    addMessage,
+  } = useConversations();
+
   const [isLoading, setIsLoading] = useState(false);
 
+  const messages = activeConversation?.messages ?? [];
+  const hasStarted = messages.length > 0;
+
   async function handleSend(content: string) {
+    if (isLoading) return;
+
+    // Use the current conversation or create a new one.
+    const conversationId =
+      activeConversationId ?? createConversation();
+
+    const previousMessages = activeConversation?.messages ?? [];
+
     const userMessage: Message = {
       id: Date.now(),
       role: "user",
       content,
     };
 
-    const previousMessages = messages;
-
-    setMessages((previous) => [...previous, userMessage]);
-    setHasStarted(true);
+    addMessage(conversationId, userMessage);
     setIsLoading(true);
 
     try {
@@ -41,25 +57,17 @@ function App() {
         content: response,
       };
 
-      setMessages((previous) => [
-        ...previous,
-        assistantMessage,
-      ]);
+      addMessage(conversationId, assistantMessage);
 
     } catch (error) {
       console.error("GAMI communication error:", error);
 
-      const errorMessage: Message = {
+      addMessage(conversationId, {
         id: Date.now() + 1,
         role: "assistant",
         content:
           "I'm having trouble connecting to my backend. Please check that my Python server is running.",
-      };
-
-      setMessages((previous) => [
-        ...previous,
-        errorMessage,
-      ]);
+      });
 
     } finally {
       setIsLoading(false);
@@ -69,13 +77,23 @@ function App() {
   function handleNewChat() {
     if (isLoading) return;
 
-    setMessages([]);
-    setHasStarted(false);
+    createConversation();
+  }
+
+  function handleSelectConversation(id: string) {
+    if (isLoading) return;
+
+    switchConversation(id);
   }
 
   return (
     <div className="app-container">
-      <Sidebar onNewChat={handleNewChat} />
+      <Sidebar
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+        onNewChat={handleNewChat}
+        onSelectConversation={handleSelectConversation}
+      />
 
       <main className="chat-main">
         <header className="topbar">

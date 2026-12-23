@@ -6,11 +6,21 @@ import {
     PanelLeftClose,
   } from "lucide-react";
   
+  import type { Conversation } from "../../types/conversation";
+  
   interface SidebarProps {
+    conversations: Conversation[];
+    activeConversationId: string | null;
     onNewChat: () => void;
+    onSelectConversation: (id: string) => void;
   }
   
-  function Sidebar({ onNewChat }: SidebarProps) {
+  function Sidebar({
+    conversations,
+    activeConversationId,
+    onNewChat,
+    onSelectConversation,
+  }: SidebarProps) {
     return (
       <aside className="sidebar">
         <div className="sidebar-header">
@@ -30,12 +40,23 @@ import {
         </button>
   
         <div className="sidebar-section">
-          <p className="sidebar-label">WORKSPACE</p>
+          <p className="sidebar-label">YOUR CONVERSATIONS</p>
   
-          <button className="sidebar-link active">
-            <MessageSquare size={18} />
-            <span>Conversations</span>
-          </button>
+          {conversations.map((conversation) => (
+            <button
+              key={conversation.id}
+              className={`sidebar-link ${
+                conversation.id === activeConversationId
+                  ? "active"
+                  : ""
+              }`}
+              onClick={() => onSelectConversation(conversation.id)}
+              title={conversation.title}
+            >
+              <MessageSquare size={18} />
+              <span>{conversation.title}</span>
+            </button>
+          ))}
         </div>
   
         <div className="sidebar-spacer" />
