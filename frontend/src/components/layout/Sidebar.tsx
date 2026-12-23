@@ -4,23 +4,29 @@ import {
     Plus,
     Settings,
     PanelLeftClose,
-  } from "lucide-react";
+    Pencil,
+    Trash2,
+} from "lucide-react";
   
-  import type { Conversation } from "../../types/conversation";
+import type { Conversation } from "../../types/conversation";
   
-  interface SidebarProps {
+interface SidebarProps {
     conversations: Conversation[];
     activeConversationId: string | null;
     onNewChat: () => void;
     onSelectConversation: (id: string) => void;
-  }
+    onRenameConversation: (id: string) => void;
+    onDeleteConversation: (id: string) => void;
+}
   
-  function Sidebar({
+function Sidebar({
     conversations,
     activeConversationId,
     onNewChat,
     onSelectConversation,
-  }: SidebarProps) {
+    onRenameConversation,
+    onDeleteConversation,
+}: SidebarProps) {
     return (
       <aside className="sidebar">
         <div className="sidebar-header">
@@ -43,19 +49,43 @@ import {
           <p className="sidebar-label">YOUR CONVERSATIONS</p>
   
           {conversations.map((conversation) => (
-            <button
+            <div
               key={conversation.id}
-              className={`sidebar-link ${
+              className={`conversation-item ${
                 conversation.id === activeConversationId
                   ? "active"
                   : ""
               }`}
-              onClick={() => onSelectConversation(conversation.id)}
-              title={conversation.title}
             >
-              <MessageSquare size={18} />
-              <span>{conversation.title}</span>
-            </button>
+              <button
+                className="sidebar-link conversation-select"
+                onClick={() => onSelectConversation(conversation.id)}
+                title={conversation.title}
+              >
+                <MessageSquare size={18} />
+                <span>{conversation.title}</span>
+              </button>
+  
+              <div className="conversation-actions">
+                <button
+                  className="conversation-action"
+                  title="Rename conversation"
+                  aria-label={`Rename ${conversation.title}`}
+                  onClick={() => onRenameConversation(conversation.id)}
+                >
+                  <Pencil size={14} />
+                </button>
+  
+                <button
+                  className="conversation-action delete"
+                  title="Delete conversation"
+                  aria-label={`Delete ${conversation.title}`}
+                  onClick={() => onDeleteConversation(conversation.id)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
           ))}
         </div>
   
@@ -76,7 +106,7 @@ import {
         </div>
       </aside>
     );
-  }
+}
   
-  export default Sidebar;
+export default Sidebar;
   

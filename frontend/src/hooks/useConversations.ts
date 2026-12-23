@@ -15,9 +15,7 @@ function loadConversations(): ConversationState {
     const saved = localStorage.getItem(STORAGE_KEY);
 
     if (saved) {
-      const parsed: ConversationState = JSON.parse(saved);
-
-      return parsed;
+      return JSON.parse(saved) as ConversationState;
     }
   } catch (error) {
     console.error("Could not load conversations:", error);
@@ -29,17 +27,25 @@ function loadConversations(): ConversationState {
   };
 }
 
+function generateTitle(message: string): string {
+  const cleanMessage = message.trim().replace(/\s+/g, " ");
+
+  if (cleanMessage.length <= 42) {
+    return cleanMessage;
+  }
+
+  return `${cleanMessage.slice(0, 39).trimEnd()}...`;
+}
+
 function useConversations() {
   const [state, setState] = useState<ConversationState>(
     loadConversations
   );
 
-  // Save conversations whenever the state changes.
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
 
-  // Create a new conversation.
   function createConversation(): string {
     const id = crypto.randomUUID();
     const now = Date.now();
@@ -63,7 +69,6 @@ function useConversations() {
     return id;
   }
 
-  // Switch to an existing conversation.
   function switchConversation(id: string) {
     setState((previous) => ({
       ...previous,
@@ -71,40 +76,75 @@ function useConversations() {
     }));
   }
 
-  // Add a message to a conversation.
   function addMessage(
     conversationId: string,
     message: Message
   ) {
     setState((previous) => ({
       ...previous,
-
       conversations: previous.conversations.map(
         (conversation) => {
           if (conversation.id !== conversationId) {
             return conversation;
           }
 
-          const isFirstMessage =
-            conversation.messages.length === 0;
+          const isFirstUserMessage =
+            !conversation.messages.some(
+              (item) => item.role === "user"
+            );
 
           const title =
-            isFirstMessage && message.role === "user"
-              ? message.content.slice(0, 40)
+            isFirstUserMessage && message.role === "user"
+              ? generateTitle(message.content)
               : conversation.title;
 
           return {
             ...conversation,
             title,
-            messages: [
-              ...conversation.messages,
-              message,
-            ],
+            messages: [...conversation.messages, message],
             updatedAt: Date.now(),
           };
         }
       ),
     }));
+  }
+
+  function renameConversation(id: string, newTitle: string) {
+    const title = newTitle.trim();
+
+    if (!title) return;
+
+    setState((previous) => ({
+      ...previous,
+      conversations: previous.conversations.map(
+        (conversation) =>
+          conversation.id === id
+            ? {
+                ...conversation,
+                title,
+                updatedAt: Date.now(),
+              }
+            : conversation
+      ),
+    }));
+  }
+
+  function deleteConversation(id: string) {
+    setState((previous) => {
+      const remaining = previous.conversations.filter(
+        (conversation) => conversation.id !== id
+      );
+
+      const activeConversationId =
+        previous.activeConversationId === id
+          ? remaining[0]?.id ?? null
+          : previous.activeConversationId;
+
+      return {
+        conversations: remaining,
+        activeConversationId,
+      };
+    });
   }
 
   const activeConversation =
@@ -120,6 +160,8 @@ function useConversations() {
     createConversation,
     switchConversation,
     addMessage,
+    renameConversation,
+    deleteConversation,
   };
 }
 

@@ -20,6 +20,8 @@ function App() {
     createConversation,
     switchConversation,
     addMessage,
+    renameConversation,
+    deleteConversation,
   } = useConversations();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +32,6 @@ function App() {
   async function handleSend(content: string) {
     if (isLoading) return;
 
-    // Use the current conversation or create a new one.
     const conversationId =
       activeConversationId ?? createConversation();
 
@@ -51,14 +52,11 @@ function App() {
         previousMessages
       );
 
-      const assistantMessage: Message = {
+      addMessage(conversationId, {
         id: Date.now() + 1,
         role: "assistant",
         content: response,
-      };
-
-      addMessage(conversationId, assistantMessage);
-
+      });
     } catch (error) {
       console.error("GAMI communication error:", error);
 
@@ -68,7 +66,6 @@ function App() {
         content:
           "I'm having trouble connecting to my backend. Please check that my Python server is running.",
       });
-
     } finally {
       setIsLoading(false);
     }
@@ -76,14 +73,54 @@ function App() {
 
   function handleNewChat() {
     if (isLoading) return;
-
     createConversation();
   }
 
   function handleSelectConversation(id: string) {
     if (isLoading) return;
-
     switchConversation(id);
+  }
+
+  function handleRenameConversation(id: string) {
+    if (isLoading) return;
+
+    const conversation = conversations.find(
+      (item) => item.id === id
+    );
+
+    if (!conversation) return;
+
+    const newTitle = window.prompt(
+      "Enter a new conversation title:",
+      conversation.title
+    );
+
+    if (newTitle === null) return;
+
+    if (!newTitle.trim()) {
+      window.alert("Conversation title cannot be empty.");
+      return;
+    }
+
+    renameConversation(id, newTitle);
+  }
+
+  function handleDeleteConversation(id: string) {
+    if (isLoading) return;
+
+    const conversation = conversations.find(
+      (item) => item.id === id
+    );
+
+    if (!conversation) return;
+
+    const confirmed = window.confirm(
+      `Delete "${conversation.title}"? This cannot be undone.`
+    );
+
+    if (confirmed) {
+      deleteConversation(id);
+    }
   }
 
   return (
@@ -93,6 +130,8 @@ function App() {
         activeConversationId={activeConversationId}
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
       />
 
       <main className="chat-main">

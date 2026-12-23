@@ -242,7 +242,6 @@
   gap: 30px;
 }
 
-
 .message-row {
   display: flex;
   gap: 14px;
@@ -277,7 +276,6 @@
   border-radius: 14px 4px 14px 14px;
   padding: 11px 15px;
 }
-
 
 .message-avatar {
   width: 34px;
@@ -418,7 +416,6 @@
   }
 }
 
-
 .loading-message {
   margin-left: 48px;
   color: #a99cff;
@@ -427,11 +424,75 @@
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
 
   50% {
     opacity: 0.4;
   }
+}
+
+.conversation-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 3px;
+  transition: background 0.2s ease;
+}
+
+.conversation-item:hover,
+.conversation-item.active {
+  background: #25243a;
+}
+
+.conversation-select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+}
+
+.conversation-select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.conversation-item:hover .conversation-actions,
+.conversation-item.active .conversation-actions {
+  opacity: 1;
+}
+
+.conversation-action {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9995ad;
+  cursor: pointer;
+}
+
+.conversation-action:hover {
+  background: #39354f;
+  color: #ffffff;
+}
+
+.conversation-action.delete:hover {
+  background: #542b35;
+  color: #ff788b;
 }
