@@ -6,4 +6,6 @@ export interface Conversation {
   messages: Message[];
   createdAt: number;
   updatedAt: number;
+  isPinned?: boolean;
+  isArchived?: boolean;
 }

@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Sparkles } from "lucide-react";
+
+import { useEffect, useState } from "react";
+import { Sparkles, X, Check, Trash2 } from "lucide-react";
 
 import Sidebar from "./components/layout/Sidebar";
 import ChatMessage, {
@@ -21,13 +22,38 @@ function App() {
     switchConversation,
     addMessage,
     renameConversation,
+    togglePinConversation,
+    toggleArchiveConversation,
     deleteConversation,
   } = useConversations();
 
   const [isLoading, setIsLoading] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [feedback, setFeedback] = useState("");
 
   const messages = activeConversation?.messages ?? [];
   const hasStarted = messages.length > 0;
+
+  useEffect(() => {
+    if (!feedback) return;
+
+    const timer = window.setTimeout(() => setFeedback(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setRenameTarget(null);
+        setDeleteTarget(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, []);
 
   async function handleSend(content: string) {
     if (isLoading) return;
@@ -47,10 +73,7 @@ function App() {
     setIsLoading(true);
 
     try {
-      const response = await sendMessage(
-        content,
-        previousMessages
-      );
+      const response = await sendMessage(content, previousMessages);
 
       addMessage(conversationId, {
         id: Date.now() + 1,
@@ -81,46 +104,74 @@ function App() {
     switchConversation(id);
   }
 
-  function handleRenameConversation(id: string) {
+  function openRenameDialog(id: string) {
     if (isLoading) return;
 
-    const conversation = conversations.find(
-      (item) => item.id === id
-    );
-
+    const conversation = conversations.find((item) => item.id === id);
     if (!conversation) return;
 
-    const newTitle = window.prompt(
-      "Enter a new conversation title:",
-      conversation.title
-    );
+    setRenameTarget(id);
+    setRenameValue(conversation.title);
+  }
 
-    if (newTitle === null) return;
+  function saveRename() {
+    if (!renameTarget) return;
 
-    if (!newTitle.trim()) {
-      window.alert("Conversation title cannot be empty.");
-      return;
+    const title = renameValue.trim();
+
+    if (!title) return;
+
+    renameConversation(renameTarget, title);
+    setRenameTarget(null);
+    setFeedback("Conversation renamed");
+  }
+
+  async function handleShareConversation(id: string) {
+    const conversation = conversations.find((item) => item.id === id);
+    if (!conversation) return;
+
+    const transcript = [
+      `GAMI conversation: ${conversation.title}`,
+      "",
+      ...conversation.messages.map((message) =>
+        `${message.role === "user" ? "You" : "GAMI"}:\n${message.content}`
+      ),
+    ].join("\n\n");
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: conversation.title,
+          text: transcript,
+        });
+        setFeedback("Share sheet opened");
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(transcript);
+        setFeedback("Conversation copied to clipboard");
+      } else {
+        setFeedback("Sharing is not supported by this browser");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        return;
+      }
+
+      console.error("Conversation sharing failed:", error);
+      setFeedback("Could not share conversation");
     }
-
-    renameConversation(id, newTitle);
   }
 
   function handleDeleteConversation(id: string) {
     if (isLoading) return;
+    setDeleteTarget(id);
+  }
 
-    const conversation = conversations.find(
-      (item) => item.id === id
-    );
+  function confirmDeleteConversation() {
+    if (!deleteTarget) return;
 
-    if (!conversation) return;
-
-    const confirmed = window.confirm(
-      `Delete "${conversation.title}"? This cannot be undone.`
-    );
-
-    if (confirmed) {
-      deleteConversation(id);
-    }
+    deleteConversation(deleteTarget);
+    setDeleteTarget(null);
+    setFeedback("Conversation deleted");
   }
 
   return (
@@ -130,7 +181,10 @@ function App() {
         activeConversationId={activeConversationId}
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
-        onRenameConversation={handleRenameConversation}
+        onRenameConversation={openRenameDialog}
+        onShareConversation={handleShareConversation}
+        onTogglePin={togglePinConversation}
+        onToggleArchive={toggleArchiveConversation}
         onDeleteConversation={handleDeleteConversation}
       />
 
@@ -170,10 +224,7 @@ function App() {
           ) : (
             <div className="messages-container">
               {messages.map((message) => (
-                <ChatMessage
-                  key={message.id}
-                  message={message}
-                />
+                <ChatMessage key={message.id} message={message} />
               ))}
 
               {isLoading && (
@@ -186,10 +237,7 @@ function App() {
         </section>
 
         <footer className="chat-footer">
-          <ChatInput
-            onSend={handleSend}
-            disabled={isLoading}
-          />
+          <ChatInput onSend={handleSend} disabled={isLoading} />
 
           <p className="footer-note">
             GAMI is under active development. Intelligence
@@ -197,6 +245,136 @@ function App() {
           </p>
         </footer>
       </main>
+
+      {renameTarget && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setRenameTarget(null);
+            }
+          }}
+        >
+          <form
+            className="rename-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-title"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveRename();
+            }}
+          >
+            <div className="rename-modal-header">
+              <div>
+                <h2 id="rename-title">Rename conversation</h2>
+                <p>Choose a name that helps you find it later.</p>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={() => setRenameTarget(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <label htmlFor="conversation-title">
+              Conversation name
+            </label>
+
+            <input
+              id="conversation-title"
+              className="rename-input"
+              value={renameValue}
+              onChange={(event) => setRenameValue(event.target.value)}
+              maxLength={80}
+              autoFocus
+            />
+
+            <div className="rename-modal-footer">
+              <button
+                type="button"
+                className="modal-cancel"
+                onClick={() => setRenameTarget(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="modal-save"
+                disabled={!renameValue.trim()}
+              >
+                <Check size={16} />
+                Save changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setDeleteTarget(null);
+            }
+          }}
+        >
+          <div
+            className="rename-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-title"
+          >
+            <div className="rename-modal-header">
+              <div>
+                <h2 id="delete-title">Delete conversation?</h2>
+                <p>
+                  This conversation and its messages will be permanently
+                  deleted from this browser. This action cannot be undone.
+                </p>
+              </div>
+
+              <button
+                className="modal-close"
+                aria-label="Close"
+                onClick={() => setDeleteTarget(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="rename-modal-footer">
+              <button
+                className="modal-cancel"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="modal-save delete-confirm-button"
+                onClick={confirmDeleteConversation}
+              >
+                <Trash2 size={15} />
+                Delete conversation
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {feedback && (
+        <div className="app-toast" role="status">
+          <Check size={16} />
+          {feedback}
+        </div>
+      )}
     </div>
   );
 }

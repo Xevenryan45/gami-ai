@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import type { Conversation } from "../types/conversation";
@@ -15,7 +16,16 @@ function loadConversations(): ConversationState {
     const saved = localStorage.getItem(STORAGE_KEY);
 
     if (saved) {
-      return JSON.parse(saved) as ConversationState;
+      const parsed = JSON.parse(saved) as ConversationState;
+
+      return {
+        conversations: parsed.conversations.map((conversation) => ({
+          ...conversation,
+          isPinned: conversation.isPinned ?? false,
+          isArchived: conversation.isArchived ?? false,
+        })),
+        activeConversationId: parsed.activeConversationId ?? null,
+      };
     }
   } catch (error) {
     console.error("Could not load conversations:", error);
@@ -30,11 +40,9 @@ function loadConversations(): ConversationState {
 function generateTitle(message: string): string {
   const cleanMessage = message.trim().replace(/\s+/g, " ");
 
-  if (cleanMessage.length <= 42) {
-    return cleanMessage;
-  }
-
-  return `${cleanMessage.slice(0, 39).trimEnd()}...`;
+  return cleanMessage.length > 42
+    ? `${cleanMessage.slice(0, 39).trimEnd()}...`
+    : cleanMessage;
 }
 
 function useConversations() {
@@ -56,13 +64,12 @@ function useConversations() {
       messages: [],
       createdAt: now,
       updatedAt: now,
+      isPinned: false,
+      isArchived: false,
     };
 
     setState((previous) => ({
-      conversations: [
-        newConversation,
-        ...previous.conversations,
-      ],
+      conversations: [newConversation, ...previous.conversations],
       activeConversationId: id,
     }));
 
@@ -76,36 +83,26 @@ function useConversations() {
     }));
   }
 
-  function addMessage(
-    conversationId: string,
-    message: Message
-  ) {
+  function addMessage(conversationId: string, message: Message) {
     setState((previous) => ({
       ...previous,
-      conversations: previous.conversations.map(
-        (conversation) => {
-          if (conversation.id !== conversationId) {
-            return conversation;
-          }
+      conversations: previous.conversations.map((conversation) => {
+        if (conversation.id !== conversationId) return conversation;
 
-          const isFirstUserMessage =
-            !conversation.messages.some(
-              (item) => item.role === "user"
-            );
+        const firstUserMessage = !conversation.messages.some(
+          (item) => item.role === "user"
+        );
 
-          const title =
-            isFirstUserMessage && message.role === "user"
+        return {
+          ...conversation,
+          title:
+            firstUserMessage && message.role === "user"
               ? generateTitle(message.content)
-              : conversation.title;
-
-          return {
-            ...conversation,
-            title,
-            messages: [...conversation.messages, message],
-            updatedAt: Date.now(),
-          };
-        }
-      ),
+              : conversation.title,
+          messages: [...conversation.messages, message],
+          updatedAt: Date.now(),
+        };
+      }),
     }));
   }
 
@@ -116,34 +113,75 @@ function useConversations() {
 
     setState((previous) => ({
       ...previous,
-      conversations: previous.conversations.map(
-        (conversation) =>
-          conversation.id === id
-            ? {
-                ...conversation,
-                title,
-                updatedAt: Date.now(),
-              }
-            : conversation
+      conversations: previous.conversations.map((conversation) =>
+        conversation.id === id
+          ? { ...conversation, title, updatedAt: Date.now() }
+          : conversation
       ),
     }));
   }
 
+  function togglePinConversation(id: string) {
+    setState((previous) => ({
+      ...previous,
+      conversations: previous.conversations.map((conversation) =>
+        conversation.id === id
+          ? {
+              ...conversation,
+              isPinned: !conversation.isPinned,
+              updatedAt: Date.now(),
+            }
+          : conversation
+      ),
+    }));
+  }
+
+  function toggleArchiveConversation(id: string) {
+    setState((previous) => {
+      const target = previous.conversations.find(
+        (conversation) => conversation.id === id
+      );
+
+      if (!target) return previous;
+
+      const willArchive = !target.isArchived;
+
+      const conversations = previous.conversations.map((conversation) =>
+        conversation.id === id
+          ? {
+              ...conversation,
+              isArchived: willArchive,
+              updatedAt: Date.now(),
+            }
+          : conversation
+      );
+
+      const activeConversationId =
+        willArchive && previous.activeConversationId === id
+          ? conversations.find(
+              (conversation) =>
+                !conversation.isArchived && conversation.id !== id
+            )?.id ?? null
+          : previous.activeConversationId;
+
+      return { conversations, activeConversationId };
+    });
+  }
+
   function deleteConversation(id: string) {
     setState((previous) => {
-      const remaining = previous.conversations.filter(
+      const conversations = previous.conversations.filter(
         (conversation) => conversation.id !== id
       );
 
       const activeConversationId =
         previous.activeConversationId === id
-          ? remaining[0]?.id ?? null
+          ? conversations.find(
+              (conversation) => !conversation.isArchived
+            )?.id ?? conversations[0]?.id ?? null
           : previous.activeConversationId;
 
-      return {
-        conversations: remaining,
-        activeConversationId,
-      };
+      return { conversations, activeConversationId };
     });
   }
 
@@ -161,6 +199,8 @@ function useConversations() {
     switchConversation,
     addMessage,
     renameConversation,
+    togglePinConversation,
+    toggleArchiveConversation,
     deleteConversation,
   };
 }
